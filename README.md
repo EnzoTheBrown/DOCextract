@@ -126,3 +126,4 @@ curl -s -X POST http://localhost:8000/v1/extract/$CONFIG_ID \
   -F file=@/path/to/document.pdf
 ```
 # DOCextract
+# DOCextract
