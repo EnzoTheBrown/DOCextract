@@ -1,0 +1,54 @@
+  # 1) Register + login
+  curl -s -X POST http://localhost:8000/auth/register \
+    -H 'Content-Type: application/json' \
+    -d '{"email":"demo@example.com","password":"secret"}'
+
+  TOKEN=$(curl -s -X POST http://localhost:8000/auth/login \
+    -H 'Content-Type: application/json' \
+    -d '{"email":"demo@example.com","password":"secret"}' | jq -r .access_token)
+
+  # 2) Create a project
+  PROJECT_ID=$(curl -s -X POST http://localhost:8000/projects \
+    -H "Authorization: Bearer $TOKEN" \
+    -H 'Content-Type: application/json' \
+    -d '{"name":"Acme Extraction"}' | jq -r .id)
+
+  # 3) Create a config (draft)
+  CONFIG_ID=$(curl -s -X POST http://localhost:8000/projects/$PROJECT_ID/configs \
+    -H "Authorization: Bearer $TOKEN" \
+    -H 'Content-Type: application/json' \
+    -d '{
+      "name":"Invoice Extractor",
+      "instructions_prompt":"Extract invoice number, date, total, and vendor.",
+      "output_schema_json":{
+        "type":"object",
+        "properties":{
+          "invoice_number":{"type":"string"},
+          "invoice_date":{"type":"string"},
+          "total":{"type":"number"},
+          "vendor":{"type":"string"}
+        },
+        "required":["invoice_number","total","vendor"]
+      },
+      "model_settings_json":{"model":"gpt-4o-mini","temperature":0.2},
+      "ocr_settings_json":{"language":"en","force_ocr":false}
+    }' | jq -r .id)
+
+  # 4) Preview extraction
+  curl -s -X POST http://localhost:8000/configs/$CONFIG_ID/preview \
+    -H "Authorization: Bearer $TOKEN" \
+    -F file=@/path/to/document.pdf
+
+  # 5) Publish config
+  curl -s -X POST http://localhost:8000/configs/$CONFIG_ID/publish \
+    -H "Authorization: Bearer $TOKEN"
+
+  # 6) Create API key
+  API_KEY=$(curl -s -X POST http://localhost:8000/projects/$PROJECT_ID/api-keys \
+    -H "Authorization: Bearer $TOKEN" | jq -r .key)
+
+  # 7) Public extraction endpoint
+  curl -s -X POST http://localhost:8000/v1/extract/$CONFIG_ID \
+    -H "X-API-Key: $API_KEY" \
+    -F file=@/path/to/document.pdf
+
